@@ -1,0 +1,161 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Student profile, skills, interests, learning preferences, language preference, XP, and role preview settings.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "displayName": { "type": "string" },
+        "educationLevel": { "type": "string", "enum": ["CLASS_10", "INTER_MPC", "BTECH_AIML", "OTHER"] },
+        "stageDetail": { "type": "string", "description": "Optional detailed stage like Class 9, Inter 11-12, College Yr 2." },
+        "learningPreference": { "type": "string", "enum": ["VISUAL", "HANDS_ON", "READING", "PRACTICE"] },
+        "language": { "type": "string", "enum": ["EN", "HI", "TE"] },
+        "roleView": { "type": "string", "enum": ["STUDENT", "TEACHER", "PARENT", "ADMIN"] },
+        "xp": { "type": "integer" },
+        "streakDays": { "type": "integer" },
+        "marksPercent": { "type": "integer" },
+        "dailyMinutesGoal": { "type": "integer" },
+        "skillJava": { "type": "integer" },
+        "skillCpp": { "type": "integer" },
+        "skillPython": { "type": "integer" },
+        "skillMl": { "type": "integer" },
+        "skillMath": { "type": "integer" },
+        "skillDsa": { "type": "integer" },
+        "skillWeb": { "type": "integer" },
+        "skillGameDev": { "type": "integer" },
+        "interestCoding": { "type": "integer" },
+        "interestAi": { "type": "integer" },
+        "interestMath": { "type": "integer" },
+        "interestDesign": { "type": "integer" },
+        "targetCareerId": { "type": "string" },
+        "leaderboardOptIn": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "educationLevel", "language", "roleView", "xp", "streakDays", "marksPercent", "dailyMinutesGoal", "targetCareerId", "leaderboardOptIn", "createdAt", "updatedAt"]
+    },
+    "StudyTask": {
+      "title": "StudyTask",
+      "description": "Personalized study plan task or Study Recovery task.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "subject": { "type": "string" },
+        "durationMinutes": { "type": "integer" },
+        "xpReward": { "type": "integer" },
+        "priority": { "type": "string", "enum": ["HIGH", "MEDIUM", "LOW"] },
+        "completed": { "type": "boolean" },
+        "recovery": { "type": "boolean" },
+        "dayLabel": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "subject", "durationMinutes", "xpReward", "priority", "completed", "recovery", "dayLabel", "createdAt", "updatedAt"]
+    },
+    "CanvasDesign": {
+      "title": "CanvasDesign",
+      "description": "Interactive Canva-style AI roadmap, mind map, pitch card, or badge design with native node list.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "templateType": { "type": "string", "enum": ["ROADMAP", "MINDMAP", "PITCH", "BADGE"] },
+        "paletteKey": { "type": "string" },
+        "tagline": { "type": "string" },
+        "nodes": { "type": "array" },
+        "aiGenerated": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "templateType", "paletteKey", "tagline", "nodes", "aiGenerated", "createdAt", "updatedAt"]
+    },
+    "CopilotMessage": {
+      "title": "CopilotMessage",
+      "description": "Persisted Learning Copilot conversation entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "sender": { "type": "string", "enum": ["USER", "AI"] },
+        "mode": { "type": "string", "enum": ["TUTOR", "EXPLAIN_CODE", "FIND_BUGS", "QUIZ_ME"] },
+        "content": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "sender", "mode", "content", "createdAt"]
+    },
+    "QuizAttempt": {
+      "title": "QuizAttempt",
+      "description": "Completed practice or adaptive daily quiz result.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "subject": { "type": "string" },
+        "score": { "type": "integer" },
+        "totalQuestions": { "type": "integer" },
+        "correctCount": { "type": "integer" },
+        "xpEarned": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "subject", "score", "totalQuestions", "correctCount", "xpEarned", "createdAt"]
+    },
+    "InterviewLog": {
+      "title": "InterviewLog",
+      "description": "Mock interview answer with rubric score and Gemini AI feedback.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "careerId": { "type": "string" },
+        "question": { "type": "string" },
+        "answer": { "type": "string" },
+        "rubricScore": { "type": "integer" },
+        "aiFeedback": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "careerId", "question", "answer", "rubricScore", "aiFeedback", "createdAt"]
+    },
+    "PassportProject": {
+      "title": "PassportProject",
+      "description": "Student project evidence entry for Naksha Skill Passport.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "skills": { "type": "array" },
+        "repoUrl": { "type": "string" },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "description", "skills", "repoUrl", "completed", "createdAt", "updatedAt"]
+    },
+    "ChallengeSubmission": {
+      "title": "ChallengeSubmission",
+      "description": "Verified coding challenge evidence entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "challengeId": { "type": "string" },
+        "skill": { "type": "string" },
+        "language": { "type": "string" },
+        "solutionText": { "type": "string" },
+        "score": { "type": "integer" },
+        "passed": { "type": "boolean" },
+        "xpEarned": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "challengeId", "skill", "language", "solutionText", "score", "passed", "xpEarned", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Owner-isolated student profile." },
+    "/users/{userId}/study_tasks/{taskId}": { "schema": { "$ref": "#/entities/StudyTask" }, "description": "Owner-isolated study tasks." },
+    "/users/{userId}/canvas_designs/{designId}": { "schema": { "$ref": "#/entities/CanvasDesign" }, "description": "Owner-isolated Canvas AI designs." },
+    "/users/{userId}/copilot_messages/{messageId}": { "schema": { "$ref": "#/entities/CopilotMessage" }, "description": "Owner-isolated Copilot history." },
+    "/users/{userId}/quiz_attempts/{attemptId}": { "schema": { "$ref": "#/entities/QuizAttempt" }, "description": "Owner-isolated quiz attempts." },
+    "/users/{userId}/interview_logs/{logId}": { "schema": { "$ref": "#/entities/InterviewLog" }, "description": "Owner-isolated interview logs." },
+    "/users/{userId}/projects/{projectId}": { "schema": { "$ref": "#/entities/PassportProject" }, "description": "Owner-isolated Naksha Passport project evidence." },
+    "/users/{userId}/coding_challenges/{challengeId}": { "schema": { "$ref": "#/entities/ChallengeSubmission" }, "description": "Owner-isolated coding challenge submissions." }
+  }
+}

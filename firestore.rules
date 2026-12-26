@@ -1,0 +1,348 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidPct(v) {
+      return v is int && v >= 0 && v <= 100;
+    }
+
+    function isValidTimestamp(t) {
+      return t is timestamp && t <= request.time;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.educationLevel in ['CLASS_10', 'INTER_MPC', 'BTECH_AIML', 'OTHER'] &&
+        (!('stageDetail' in data) || (data.stageDetail is string && data.stageDetail.size() <= 40)) &&
+        (!('learningPreference' in data) || data.learningPreference in ['VISUAL', 'HANDS_ON', 'READING', 'PRACTICE']) &&
+        data.language in ['EN', 'HI', 'TE'] &&
+        data.roleView in ['STUDENT', 'TEACHER', 'PARENT', 'ADMIN'] &&
+        data.xp is int && data.xp >= 0 && data.xp <= 1000000 &&
+        data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 3650 &&
+        isValidPct(data.marksPercent) &&
+        data.dailyMinutesGoal is int && data.dailyMinutesGoal >= 10 && data.dailyMinutesGoal <= 480 &&
+        (!('skillJava' in data) || isValidPct(data.skillJava)) &&
+        (!('skillCpp' in data) || isValidPct(data.skillCpp)) &&
+        (!('skillPython' in data) || isValidPct(data.skillPython)) &&
+        (!('skillMl' in data) || isValidPct(data.skillMl)) &&
+        (!('skillMath' in data) || isValidPct(data.skillMath)) &&
+        (!('skillDsa' in data) || isValidPct(data.skillDsa)) &&
+        (!('skillWeb' in data) || isValidPct(data.skillWeb)) &&
+        (!('skillGameDev' in data) || isValidPct(data.skillGameDev)) &&
+        (!('interestCoding' in data) || isValidPct(data.interestCoding)) &&
+        (!('interestAi' in data) || isValidPct(data.interestAi)) &&
+        (!('interestMath' in data) || isValidPct(data.interestMath)) &&
+        (!('interestDesign' in data) || isValidPct(data.interestDesign)) &&
+        data.targetCareerId is string && data.targetCareerId.size() >= 1 && data.targetCareerId.size() <= 64 &&
+        data.leaderboardOptIn is bool;
+    }
+
+    function isValidStudyTask(data, userId) {
+      return data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 40 &&
+        data.durationMinutes is int && data.durationMinutes >= 5 && data.durationMinutes <= 360 &&
+        data.xpReward is int && data.xpReward >= 5 && data.xpReward <= 500 &&
+        data.priority in ['HIGH', 'MEDIUM', 'LOW'] &&
+        data.completed is bool &&
+        data.recovery is bool &&
+        data.dayLabel is string && data.dayLabel.size() >= 1 && data.dayLabel.size() <= 24;
+    }
+
+    function isValidCanvasDesign(data, userId) {
+      return data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+        data.templateType in ['ROADMAP', 'MINDMAP', 'PITCH', 'BADGE'] &&
+        data.paletteKey is string && data.paletteKey.size() >= 1 && data.paletteKey.size() <= 32 &&
+        data.tagline is string && data.tagline.size() <= 160 &&
+        data.nodes is list && data.nodes.size() <= 24 &&
+        (data.nodes.size() == 0 || data.nodes[0] is map) &&
+        data.aiGenerated is bool;
+    }
+
+    function isValidCopilotMessage(data, userId) {
+      return data.userId == userId &&
+        data.sender in ['USER', 'AI'] &&
+        data.mode in ['TUTOR', 'EXPLAIN_CODE', 'FIND_BUGS', 'QUIZ_ME'] &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 12000;
+    }
+
+    function isValidQuizAttempt(data, userId) {
+      return data.userId == userId &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 40 &&
+        isValidPct(data.score) &&
+        data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 50 &&
+        data.correctCount is int && data.correctCount >= 0 && data.correctCount <= data.totalQuestions &&
+        data.xpEarned is int && data.xpEarned >= 0 && data.xpEarned <= 1000;
+    }
+
+    function isValidInterviewLog(data, userId) {
+      return data.userId == userId &&
+        data.careerId is string && data.careerId.size() >= 1 && data.careerId.size() <= 64 &&
+        data.question is string && data.question.size() >= 1 && data.question.size() <= 500 &&
+        data.answer is string && data.answer.size() >= 1 && data.answer.size() <= 4000 &&
+        isValidPct(data.rubricScore) &&
+        data.aiFeedback is string && data.aiFeedback.size() <= 6000;
+    }
+
+    function isValidPassportProject(data, userId) {
+      return data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+        data.description is string && data.description.size() <= 400 &&
+        data.skills is list && data.skills.size() <= 8 &&
+        (data.skills.size() == 0 || data.skills[0] is string) &&
+        data.repoUrl is string && data.repoUrl.size() <= 300 &&
+        data.completed is bool;
+    }
+
+    function isValidChallengeSubmission(data, userId) {
+      return data.userId == userId &&
+        data.challengeId is string && data.challengeId.size() >= 1 && data.challengeId.size() <= 64 &&
+        data.skill is string && data.skill.size() >= 1 && data.skill.size() <= 40 &&
+        data.language is string && data.language.size() >= 1 && data.language.size() <= 32 &&
+        data.solutionText is string && data.solutionText.size() >= 1 && data.solutionText.size() <= 4000 &&
+        isValidPct(data.score) &&
+        data.passed is bool &&
+        data.xpEarned is int && data.xpEarned >= 0 && data.xpEarned <= 500;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().keys().hasAll([
+          'userId', 'displayName', 'educationLevel', 'language', 'roleView',
+          'xp', 'streakDays', 'marksPercent', 'dailyMinutesGoal',
+          'targetCareerId', 'leaderboardOptIn', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'displayName', 'educationLevel', 'stageDetail', 'learningPreference',
+          'language', 'roleView', 'xp', 'streakDays', 'marksPercent', 'dailyMinutesGoal',
+          'skillJava', 'skillCpp', 'skillPython', 'skillMl', 'skillMath',
+          'skillDsa', 'skillWeb', 'skillGameDev',
+          'interestCoding', 'interestAi', 'interestMath', 'interestDesign',
+          'targetCareerId', 'leaderboardOptIn', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidTimestamp(incoming().createdAt) &&
+        isValidTimestamp(incoming().updatedAt) &&
+        isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        isValidTimestamp(incoming().updatedAt) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'educationLevel', 'stageDetail', 'learningPreference',
+          'language', 'roleView', 'xp', 'streakDays', 'marksPercent', 'dailyMinutesGoal',
+          'skillJava', 'skillCpp', 'skillPython', 'skillMl', 'skillMath',
+          'skillDsa', 'skillWeb', 'skillGameDev',
+          'interestCoding', 'interestAi', 'interestMath', 'interestDesign',
+          'targetCareerId', 'leaderboardOptIn', 'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /study_tasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(taskId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(taskId) &&
+          incoming().keys().hasAll([
+            'userId', 'title', 'subject', 'durationMinutes', 'xpReward',
+            'priority', 'completed', 'recovery', 'dayLabel', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'title', 'subject', 'durationMinutes', 'xpReward',
+            'priority', 'completed', 'recovery', 'dayLabel', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidTimestamp(incoming().updatedAt) &&
+          isValidStudyTask(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(taskId) &&
+          isValidStudyTask(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestamp(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'subject', 'durationMinutes', 'xpReward',
+            'priority', 'completed', 'recovery', 'dayLabel', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(taskId);
+      }
+
+      match /canvas_designs/{designId} {
+        allow get: if isOwner(userId) && isValidId(designId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(designId) &&
+          incoming().keys().hasAll([
+            'userId', 'title', 'templateType', 'paletteKey', 'tagline',
+            'nodes', 'aiGenerated', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'title', 'templateType', 'paletteKey', 'tagline',
+            'nodes', 'aiGenerated', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidTimestamp(incoming().updatedAt) &&
+          isValidCanvasDesign(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(designId) &&
+          isValidCanvasDesign(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestamp(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'templateType', 'paletteKey', 'tagline',
+            'nodes', 'aiGenerated', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(designId);
+      }
+
+      match /copilot_messages/{messageId} {
+        allow get: if isOwner(userId) && isValidId(messageId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(messageId) &&
+          incoming().keys().hasAll(['userId', 'sender', 'mode', 'content', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'sender', 'mode', 'content', 'createdAt']) &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidCopilotMessage(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(messageId);
+      }
+
+      match /quiz_attempts/{attemptId} {
+        allow get: if isOwner(userId) && isValidId(attemptId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(attemptId) &&
+          incoming().keys().hasAll([
+            'userId', 'subject', 'score', 'totalQuestions',
+            'correctCount', 'xpEarned', 'createdAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'subject', 'score', 'totalQuestions',
+            'correctCount', 'xpEarned', 'createdAt'
+          ]) &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidQuizAttempt(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(attemptId);
+      }
+
+      match /interview_logs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(logId) &&
+          incoming().keys().hasAll([
+            'userId', 'careerId', 'question', 'answer',
+            'rubricScore', 'aiFeedback', 'createdAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'careerId', 'question', 'answer',
+            'rubricScore', 'aiFeedback', 'createdAt'
+          ]) &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidInterviewLog(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+
+      match /projects/{projectId} {
+        allow get: if isOwner(userId) && isValidId(projectId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(projectId) &&
+          incoming().keys().hasAll([
+            'userId', 'title', 'description', 'skills', 'repoUrl',
+            'completed', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'title', 'description', 'skills', 'repoUrl',
+            'completed', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidTimestamp(incoming().updatedAt) &&
+          isValidPassportProject(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(projectId) &&
+          isValidPassportProject(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestamp(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'description', 'skills', 'repoUrl', 'completed', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(projectId);
+      }
+
+      match /coding_challenges/{challengeId} {
+        allow get: if isOwner(userId) && isValidId(challengeId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(challengeId) &&
+          incoming().keys().hasAll([
+            'userId', 'challengeId', 'skill', 'language', 'solutionText',
+            'score', 'passed', 'xpEarned', 'createdAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'challengeId', 'skill', 'language', 'solutionText',
+            'score', 'passed', 'xpEarned', 'createdAt'
+          ]) &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidChallengeSubmission(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(challengeId);
+      }
+    }
+  }
+}

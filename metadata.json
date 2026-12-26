@@ -1,0 +1,6 @@
+{
+  "name": "AI Naksha",
+  "description": "Smart Career Recommendation, Intelligent Study Planner, AI Learning Copilot & Mock Interview",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

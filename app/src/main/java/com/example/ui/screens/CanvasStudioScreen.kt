@@ -1,0 +1,741 @@
+package com.example.ui.screens
+
+import android.content.Intent
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import com.example.R
+import com.example.data.CanvasDesign
+import com.example.data.CanvasNode
+import com.example.data.CareerEngine
+import com.example.data.UserProfile
+import kotlin.math.roundToInt
+
+/**
+ * Interactive Canva-style AI Visual Studio ("Canvas AI").
+ * Combines a drag-and-edit blueprint canvas with Gemini AI structured layout generation
+ * and Firestore cloud design persistence.
+ */
+@Composable
+fun CanvasStudioScreen(
+    profile: UserProfile,
+    savedDesigns: List<CanvasDesign>,
+    aiLoading: Boolean,
+    aiError: String?,
+    lastGenerated: CanvasDesign?,
+    onConsumeGenerated: () -> Unit,
+    onClearAiError: () -> Unit,
+    onGenerateAi: (prompt: String, templateType: String, targetCareerTitle: String) -> Unit,
+    onSaveDesign: (CanvasDesign) -> Unit,
+    onDeleteDesign: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val targetCareerTitle = remember(profile.targetCareerId) {
+        CareerEngine.careers.firstOrNull { it.id == profile.targetCareerId }?.title ?: "AI & ML Engineer"
+    }
+
+    var activeDesignId by remember { mutableStateOf("") }
+    var designTitle by remember { mutableStateOf("My $targetCareerTitle Roadmap") }
+    var tagline by remember { mutableStateOf("Drag cards to arrange · AI Generate to remix") }
+    var templateType by remember { mutableStateOf("ROADMAP") }
+    var paletteKey by remember { mutableStateOf("COBALT_BLUEPRINT") }
+    var aiPrompt by remember { mutableStateOf("6-month $targetCareerTitle roadmap with projects") }
+    var aiGenerated by remember { mutableStateOf(false) }
+
+    val nodes = remember {
+        mutableStateListOf<CanvasNode>().apply {
+            addAll(CareerEngine.starterCanvasNodes("ROADMAP"))
+        }
+    }
+    var selectedNodeId by remember { mutableStateOf<String?>(null) }
+    var editingNode by remember { mutableStateOf<CanvasNode?>(null) }
+
+    // Load newly generated Gemini AI layout immediately onto the interactive canvas
+    LaunchedEffect(lastGenerated) {
+        if (lastGenerated != null) {
+            activeDesignId = lastGenerated.id
+            designTitle = lastGenerated.title
+            tagline = lastGenerated.tagline
+            templateType = lastGenerated.templateType
+            paletteKey = lastGenerated.paletteKey
+            aiGenerated = true
+            nodes.clear()
+            nodes.addAll(lastGenerated.parsedNodes())
+            selectedNodeId = nodes.firstOrNull()?.nodeId
+            onConsumeGenerated()
+        }
+    }
+
+    val palette = remember(paletteKey) {
+        CareerEngine.canvasPalettes.firstOrNull { it.key == paletteKey }
+            ?: CareerEngine.canvasPalettes.first()
+    }
+    val canvasBg = parseHexColor(palette.backgroundHex, Color(0xFF141A2E))
+    val gridLine = parseHexColor(palette.gridHex, Color(0xFF243054))
+    val canvasInk = parseHexColor(palette.inkHex, Color.White)
+
+    val previewPainter = if (LocalInspectionMode.current) {
+        painterResource(R.drawable.img_canvas_studio_1798303652834)
+    } else {
+        null
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(108.dp)
+                    .clip(RoundedCornerShape(20.dp)),
+            ) {
+                AsyncImage(
+                    model = R.drawable.img_canvas_studio_1798303652834,
+                    contentDescription = "Canvas AI design studio header",
+                    placeholder = previewPainter,
+                    error = previewPainter,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color(0xB3141A2E))
+                        .padding(16.dp),
+                    contentAlignment = Alignment.BottomStart,
+                ) {
+                    Column {
+                        Text(
+                            text = "CANVAS AI STUDIO",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color(0xFFF6B73C),
+                        )
+                        Text(
+                            text = "Design Roadmaps, Mind Maps & Posters",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = Color.White,
+                        )
+                    }
+                }
+            }
+        }
+
+        // AI prompt bar
+        item {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(listOf("ROADMAP", "MINDMAP", "PITCH", "BADGE")) { t ->
+                            FilterChip(
+                                selected = templateType == t,
+                                onClick = {
+                                    templateType = t
+                                    nodes.clear()
+                                    nodes.addAll(CareerEngine.starterCanvasNodes(t))
+                                    activeDesignId = ""
+                                    aiGenerated = false
+                                    selectedNodeId = null
+                                },
+                                label = { Text(t, style = MaterialTheme.typography.labelSmall) },
+                                modifier = Modifier.testTag("canvas_template_$t"),
+                            )
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = aiPrompt,
+                        onValueChange = {
+                            aiPrompt = it
+                            if (aiError != null) onClearAiError()
+                        },
+                        label = { Text("Describe your poster or roadmap") },
+                        placeholder = { Text("e.g. Java Developer 90-day sprint poster") },
+                        maxLines = 2,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("canvas_ai_prompt_input"),
+                    )
+
+                    if (aiError != null) {
+                        Text(
+                            text = aiError,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+
+                    Button(
+                        onClick = { onGenerateAi(aiPrompt, templateType, targetCareerTitle) },
+                        enabled = !aiLoading,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("canvas_ai_generate_button"),
+                    ) {
+                        if (aiLoading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Generating layout with Gemini AI...")
+                        } else {
+                            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("AI Generate Design")
+                        }
+                    }
+                }
+            }
+        }
+
+        // Palette swatches + edit title toolbar
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CareerEngine.canvasPalettes.forEach { pal ->
+                        val bg = parseHexColor(pal.backgroundHex, Color(0xFF141A2E))
+                        val isSelected = paletteKey == pal.key
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(bg)
+                                .border(
+                                    width = if (isSelected) 3.dp else 1.dp,
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                                    shape = CircleShape,
+                                )
+                                .clickable { paletteKey = pal.key }
+                                .testTag("palette_${pal.key}"),
+                        )
+                    }
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            val idx = nodes.size + 1
+                            val newNode = CanvasNode(
+                                nodeId = "custom_${System.currentTimeMillis()}",
+                                title = "Step $idx",
+                                body = "Tap edit to customize",
+                                xRatio = 0.22f,
+                                yRatio = ((idx * 0.12f) % 0.65f) + 0.08f,
+                                colorHex = palette.swatches[idx % palette.swatches.size],
+                                shape = "ROUNDED",
+                            )
+                            if (nodes.size < 20) {
+                                nodes.add(newNode)
+                                selectedNodeId = newNode.nodeId
+                            }
+                        },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.testTag("canvas_add_node_button"),
+                    ) {
+                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Card", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        }
+
+        // Interactive draggable Canva-style Blueprint Board
+        item {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant),
+                tonalElevation = 2.dp,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(3f / 4f)
+                        .background(canvasBg),
+                ) {
+                    val density = LocalDensity.current
+                    val boardWidthPx = with(density) { maxWidth.toPx() }
+                    val boardHeightPx = with(density) { maxHeight.toPx() }
+                    val headerOffsetPx = with(density) { 68.dp.toPx() }
+                    val playableHeightPx = (boardHeightPx - headerOffsetPx).coerceAtLeast(100f)
+
+                    // Blueprint grid & curved connector lines between sequential cards
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val step = 28.dp.toPx()
+                        var gx = 0f
+                        while (gx < size.width) {
+                            drawLine(gridLine.copy(alpha = 0.55f), Offset(gx, 0f), Offset(gx, size.height), strokeWidth = 1f)
+                            gx += step
+                        }
+                        var gy = 0f
+                        while (gy < size.height) {
+                            drawLine(gridLine.copy(alpha = 0.55f), Offset(0f, gy), Offset(size.width, gy), strokeWidth = 1f)
+                            gy += step
+                        }
+
+                        // Curved connector paths between consecutive nodes
+                        val nodeList = nodes.toList()
+                        for (i in 0 until nodeList.size - 1) {
+                            val a = nodeList[i]
+                            val b = nodeList[i + 1]
+                            val startX = a.xRatio * boardWidthPx + 66.dp.toPx()
+                            val startY = headerOffsetPx + a.yRatio * playableHeightPx + 34.dp.toPx()
+                            val endX = b.xRatio * boardWidthPx + 66.dp.toPx()
+                            val endY = headerOffsetPx + b.yRatio * playableHeightPx + 34.dp.toPx()
+                            val midY = (startY + endY) / 2f
+                            val path = Path().apply {
+                                moveTo(startX, startY)
+                                cubicTo(startX, midY, endX, midY, endX, endY)
+                            }
+                            drawPath(
+                                path = path,
+                                color = canvasInk.copy(alpha = 0.42f),
+                                style = Stroke(width = 2.5.dp.toPx()),
+                            )
+                        }
+                    }
+
+                    // Poster header overlay
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = designTitle,
+                                style = MaterialTheme.typography.titleLarge,
+                                color = canvasInk,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = if (aiGenerated) "AI · $templateType" else templateType,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = parseHexColor(palette.swatches.getOrElse(2) { "#F6B73C" }, Color(0xFFF6B73C)),
+                            )
+                        }
+                        Text(
+                            text = tagline,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = canvasInk.copy(alpha = 0.78f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+
+                    // Draggable interactive node cards
+                    nodes.forEachIndexed { idx, node ->
+                        val cardColor = parseHexColor(node.colorHex, Color(0xFF2347E8))
+                        val isSelected = selectedNodeId == node.nodeId
+                        val cardShape = when (node.shape) {
+                            "PILL" -> RoundedCornerShape(28.dp)
+                            "CARD" -> RoundedCornerShape(14.dp)
+                            else -> RoundedCornerShape(20.dp)
+                        }
+                        val posX = (node.xRatio * boardWidthPx).roundToInt()
+                        val posY = (headerOffsetPx + node.yRatio * playableHeightPx).roundToInt()
+
+                        Surface(
+                            shape = cardShape,
+                            color = cardColor,
+                            shadowElevation = if (isSelected) 10.dp else 4.dp,
+                            border = BorderStroke(
+                                width = if (isSelected) 2.5.dp else 1.dp,
+                                color = if (isSelected) Color.White else Color.White.copy(alpha = 0.25f),
+                            ),
+                            modifier = Modifier
+                                .offset { IntOffset(posX, posY) }
+                                .width(152.dp)
+                                .pointerInput(node.nodeId, boardWidthPx, playableHeightPx) {
+                                    detectDragGestures(
+                                        onDragStart = { selectedNodeId = node.nodeId },
+                                    ) { change, dragAmount ->
+                                        change.consume()
+                                        val current = nodes.getOrNull(idx) ?: return@detectDragGestures
+                                        val nextX = (current.xRatio + dragAmount.x / boardWidthPx).coerceIn(0.02f, 0.56f)
+                                        val nextY = (current.yRatio + dragAmount.y / playableHeightPx).coerceIn(0.02f, 0.80f)
+                                        nodes[idx] = current.copy(xRatio = nextX, yRatio = nextY)
+                                    }
+                                }
+                                .clickable {
+                                    selectedNodeId = node.nodeId
+                                    editingNode = node
+                                },
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = node.title,
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = Color.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Rounded.Edit,
+                                        contentDescription = "Edit card",
+                                        tint = Color.White.copy(alpha = 0.78f),
+                                        modifier = Modifier.size(13.dp),
+                                    )
+                                }
+                                Text(
+                                    text = node.body,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.White.copy(alpha = 0.92f),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Save & Share row
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Button(
+                    onClick = {
+                        onSaveDesign(
+                            CanvasDesign(
+                                id = activeDesignId,
+                                userId = profile.userId,
+                                title = designTitle,
+                                templateType = templateType,
+                                paletteKey = paletteKey,
+                                tagline = tagline,
+                                nodes = nodes.map { it.toMap() },
+                                aiGenerated = aiGenerated,
+                            )
+                        )
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("canvas_save_button"),
+                ) {
+                    Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Save Design")
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        val summary = buildString {
+                            appendLine("📌 $designTitle ($templateType)")
+                            appendLine(tagline)
+                            appendLine()
+                            nodes.forEachIndexed { idx, n ->
+                                appendLine("${idx + 1}. ${n.title} — ${n.body}")
+                            }
+                            appendLine()
+                            append("Created in AI Naksha Canvas Studio")
+                        }
+                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, designTitle)
+                            putExtra(Intent.EXTRA_TEXT, summary)
+                        }
+                        context.startActivity(Intent.createChooser(shareIntent, "Share Canvas Blueprint"))
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("canvas_share_button"),
+                ) {
+                    Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Share")
+                }
+            }
+        }
+
+        // Saved Cloud Designs Gallery
+        item {
+            Text(
+                text = "Saved Designs (${savedDesigns.size})",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+        }
+
+        if (savedDesigns.isEmpty()) {
+            item {
+                Text(
+                    text = "Generate or save a roadmap above to keep it in your cloud studio.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        } else {
+            item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(savedDesigns, key = { it.id.ifBlank { it.title } }) { item ->
+                        val itemPal = CareerEngine.canvasPalettes.firstOrNull { it.key == item.paletteKey }
+                            ?: CareerEngine.canvasPalettes.first()
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = parseHexColor(itemPal.backgroundHex, Color(0xFF141A2E)),
+                            border = BorderStroke(
+                                width = if (item.id == activeDesignId) 2.dp else 1.dp,
+                                color = if (item.id == activeDesignId) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                            ),
+                            modifier = Modifier
+                                .width(176.dp)
+                                .clickable {
+                                    activeDesignId = item.id
+                                    designTitle = item.title
+                                    tagline = item.tagline
+                                    templateType = item.templateType
+                                    paletteKey = item.paletteKey
+                                    aiGenerated = item.aiGenerated
+                                    nodes.clear()
+                                    nodes.addAll(item.parsedNodes())
+                                    selectedNodeId = null
+                                },
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = if (item.aiGenerated) "AI · ${item.templateType}" else item.templateType,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color(0xFFF6B73C),
+                                    )
+                                    Text(
+                                        text = item.title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = parseHexColor(itemPal.inkHex, Color.White),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = "${item.nodes.size} cards",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = parseHexColor(itemPal.inkHex, Color.White).copy(alpha = 0.72f),
+                                    )
+                                }
+                                IconButton(onClick = { onDeleteDesign(item.id) }) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.DeleteOutline,
+                                        contentDescription = "Delete design",
+                                        tint = parseHexColor(itemPal.inkHex, Color.White).copy(alpha = 0.75f),
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    val currentEdit = editingNode
+    if (currentEdit != null) {
+        EditNodeDialog(
+            node = currentEdit,
+            swatches = palette.swatches,
+            onDismiss = { editingNode = null },
+            onDelete = {
+                nodes.removeAll { it.nodeId == currentEdit.nodeId }
+                editingNode = null
+            },
+            onSave = { updated ->
+                val idx = nodes.indexOfFirst { it.nodeId == updated.nodeId }
+                if (idx >= 0) nodes[idx] = updated
+                editingNode = null
+            },
+        )
+    }
+}
+
+@Composable
+private fun EditNodeDialog(
+    node: CanvasNode,
+    swatches: List<String>,
+    onDismiss: () -> Unit,
+    onDelete: () -> Unit,
+    onSave: (CanvasNode) -> Unit,
+) {
+    var title by remember(node) { mutableStateOf(node.title) }
+    var body by remember(node) { mutableStateOf(node.body) }
+    var colorHex by remember(node) { mutableStateOf(node.colorHex) }
+    var shape by remember(node) { mutableStateOf(node.shape) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Edit Canvas Card") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it.take(32) },
+                    label = { Text("Title") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = body,
+                    onValueChange = { body = it.take(72) },
+                    label = { Text("Description") },
+                    maxLines = 2,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    swatches.forEach { hex ->
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(parseHexColor(hex, Color(0xFF2347E8)))
+                                .border(
+                                    width = if (colorHex == hex) 3.dp else 1.dp,
+                                    color = if (colorHex == hex) MaterialTheme.colorScheme.onSurface else Color.Transparent,
+                                    shape = CircleShape,
+                                )
+                                .clickable { colorHex = hex },
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("CARD", "ROUNDED", "PILL").forEach { s ->
+                        FilterChip(
+                            selected = shape == s,
+                            onClick = { shape = s },
+                            label = { Text(s, style = MaterialTheme.typography.labelSmall) },
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSave(node.copy(title = title.ifBlank { "Step" }, body = body, colorHex = colorHex, shape = shape)) }
+            ) { Text("Update") }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = onDelete) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        },
+    )
+}
+
+private fun parseHexColor(hex: String, fallback: Color): Color = try {
+    Color(android.graphics.Color.parseColor(hex))
+} catch (_: Exception) {
+    fallback
+}
